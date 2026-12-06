@@ -21,7 +21,7 @@ ParaView GUI  ->  localhost:11111  ->  SSH tunnel  ->  login node  ->  <NODE>:<P
 You will need:
 
 - An NMTHPC account and SSH access from a terminal (PowerShell on Windows, Terminal on macOS/Linux).
-- The ParaView **6.1.0** client installed on your local computer from the [ParaView download page](https://www.paraview.org/download/).
+- The ParaView **6.1.0** client installed on your local computer from the [ParaView download page](https://www.paraview.org/download/?version=v6.1).
 - Data on the cluster to open, such as ASPECT output.
 
 ```{note}
@@ -62,14 +62,6 @@ $ mkdir -p ~/paraview && cd ~/paraview
 Create a job script named `pvserver.sh`:
 
 ```bash
-$ vim pvserver.sh
-```
-
-```{tip}
-In vim, type `:set paste` and press Enter, press `i` to start typing, paste the script, press `Esc`, then type `:wq` and press Enter to save. (`:q!` quits without saving.)
-```
-
-```bash
 #!/bin/bash
 #SBATCH --job-name=pvserver
 #SBATCH --partition=cpu.std
@@ -82,22 +74,14 @@ In vim, type `:set paste` and press Enter, press `i` to start typing, paste the 
 module purge
 module load external/paraview/6.1.0
 
-PORT=$((11000 + RANDOM % 1000))
+for i in {1..50}; do
+  PORT=$((11000 + RANDOM % 1000))
+  ss -ltn | grep -q ":$PORT " || break
+done
 echo "NODE=$(hostname -s) PORT=$PORT"
 
 mpiexec -n $SLURM_NTASKS pvserver --server-port=$PORT
 ```
-
-This script does the following:
-
-| Line | Purpose |
-|------|---------|
-| `#SBATCH ...` | Requests 1 node, 16 tasks, 64 GB of memory, and up to 2 hours. The log is written to `pvserver_<jobid>.out`. |
-| `module purge` | Unloads other modules. |
-| `module load ...` | Loads ParaView 6.1.0, matching the client version. |
-| `PORT=...` | Picks a random port (11000–11999) so users on the same node do not collide. |
-| `echo ...` | Writes the node name and port to the log. You need both for the SSH tunnel. |
-| `mpiexec ... pvserver` | Starts 16 parallel `pvserver` processes. They wait for the GUI and exit when you disconnect, which ends the job. |
 
 ```{note}
 Do not load an Open MPI module. ParaView ships with its own MPI.
@@ -162,7 +146,7 @@ Log in and leave this window open. Closing it ends the connection.
 If the connection hangs with no output, your computer cannot reach the cluster directly (common off campus). Hop through NMT's SSH gateway with `-J`:
 
 ```bash
-$ ssh -J username@<gateway> -L 11111:<NODE>:<PORT> username@nmthpc.id.nmt.edu
+$ ssh -J username@login.nmt.edu -L 11111:<NODE>:<PORT> username@nmthpc.id.nmt.edu
 ```
 
 ```{tip}
